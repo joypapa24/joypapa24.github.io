@@ -125,18 +125,18 @@
       <label class="chk" id="mLeapWrap" style="display:none;"><input type="checkbox" id="mLeap"> 윤달</label>
     </div>
     <div class="grid3">
-      <input type="number" id="mY" value="1990" min="1940" max="2030" placeholder="년">
-      <input type="number" id="mM" value="8" min="1" max="12" placeholder="월">
-      <input type="number" id="mD" value="14" min="1" max="31" placeholder="일">
+      <input type="number" id="mY" value="" min="1940" max="2030" placeholder="년 (예: 1992)">
+      <input type="number" id="mM" value="" min="1" max="12" placeholder="월">
+      <input type="number" id="mD" value="" min="1" max="31" placeholder="일">
     </div>
     <div class="time-head">
       <span class="lbl">태어난 시간</span>
-      <button type="button" class="unk-btn on" id="mUnk">시간 모름</button>
+      <button type="button" class="unk-btn" id="mUnk">시간 모름</button>
     </div>
     <div class="grid3" id="mTimeRow">
-      <select id="mAmpm" disabled><option value="am">오전</option><option value="pm">오후</option></select>
-      <select id="mH" disabled></select>
-      <select id="mMin" disabled></select>
+      <select id="mAmpm"><option value="">오전/오후</option><option value="am">오전</option><option value="pm">오후</option></select>
+      <select id="mH"></select>
+      <select id="mMin"></select>
     </div>
   </div>
 
@@ -154,16 +154,16 @@
       <label class="chk" id="dLeapWrap" style="display:none;"><input type="checkbox" id="dLeap"> 윤달</label>
     </div>
     <div class="grid3">
-      <input type="number" id="dY" value="1987" min="1940" max="2030" placeholder="년">
-      <input type="number" id="dM" value="7" min="1" max="12" placeholder="월">
-      <input type="number" id="dD" value="12" min="1" max="31" placeholder="일">
+      <input type="number" id="dY" value="" min="1940" max="2030" placeholder="년 (예: 1990)">
+      <input type="number" id="dM" value="" min="1" max="12" placeholder="월">
+      <input type="number" id="dD" value="" min="1" max="31" placeholder="일">
     </div>
     <div class="time-head">
       <span class="lbl">태어난 시간</span>
       <button type="button" class="unk-btn" id="dUnk">시간 모름</button>
     </div>
     <div class="grid3" id="dTimeRow">
-      <select id="dAmpm"><option value="am" selected>오전</option><option value="pm">오후</option></select>
+      <select id="dAmpm"><option value="">오전/오후</option><option value="am">오전</option><option value="pm">오후</option></select>
       <select id="dH"></select>
       <select id="dMin"></select>
     </div>
@@ -175,7 +175,7 @@
       <span class="card-title">아기 출산 예정 달</span>
     </div>
     <div class="grid2">
-      <input type="number" id="tY" value="2027" min="2025" max="2035" placeholder="연도">
+      <input type="number" id="tY" value="" min="2025" max="2035" placeholder="연도 (예: 2027)">
       <select id="tM"></select>
     </div>
   </div>
@@ -183,7 +183,7 @@
   <div class="err" id="errBox"></div>
   <button type="button" class="cta" id="runBtn">오행 비교 · 택일 달력 보기 →</button>
 
-  <div id="resultArea">
+  <div id="resultArea" style="display:none;">
     <div class="sec-title">01 엄마·아빠 오행 비교</div>
     <div class="card">
       <div class="card-title" id="mTitle">엄마 오행</div>
@@ -8809,25 +8809,25 @@
     return s>='1954-03-21' && s<'1961-08-10';
   }
 
-  function fillTimeSelects(hSel, minSel, defH, defMin){
+  function fillTimeSelects(hSel, minSel){
+    const h0=document.createElement('option');h0.value='';h0.textContent='시';hSel.appendChild(h0);
     for(let i=1;i<=12;i++){
       const o=document.createElement('option');o.value=i;o.textContent=i+'시';
-      if(i===defH)o.selected=true;
       hSel.appendChild(o);
     }
+    const m0=document.createElement('option');m0.value='';m0.textContent='분';minSel.appendChild(m0);
     for(let i=0;i<60;i++){
       const o=document.createElement('option');o.value=i;o.textContent=pad(i)+'분';
-      if(i===defMin)o.selected=true;
       minSel.appendChild(o);
     }
   }
-  fillTimeSelects(document.getElementById('mH'), document.getElementById('mMin'), 12, 0);
-  fillTimeSelects(document.getElementById('dH'), document.getElementById('dMin'), 3, 27);
+  fillTimeSelects(document.getElementById('mH'), document.getElementById('mMin'));
+  fillTimeSelects(document.getElementById('dH'), document.getElementById('dMin'));
 
   const tM = document.getElementById('tM');
+  const tm0=document.createElement('option');tm0.value='';tm0.textContent='월 선택';tM.appendChild(tm0);
   for(let i=1;i<=12;i++){
     const o=document.createElement('option');o.value=i;o.textContent=i+'월';
-    if(i===5)o.selected=true;
     tM.appendChild(o);
   }
 
@@ -8862,14 +8862,20 @@
     const m = parseInt(document.getElementById(`${prefix}M`).value,10);
     const d = parseInt(document.getElementById(`${prefix}D`).value,10);
     const unk = document.getElementById(`${prefix}Unk`).classList.contains('on');
+    const who = prefix==='m' ? '엄마' : '아빠';
+    if(!y || !m || !d) throw new Error(`${who} 생년월일을 모두 입력해 주세요.`);
     let hh = 12, mi = 0;
     if(!unk){
       const ap = document.getElementById(`${prefix}Ampm`).value;
-      const h12 = parseInt(document.getElementById(`${prefix}H`).value,10);
-      mi = parseInt(document.getElementById(`${prefix}Min`).value,10);
+      const hStr = document.getElementById(`${prefix}H`).value;
+      const minStr = document.getElementById(`${prefix}Min`).value;
+      if(!ap || !hStr || minStr===''){
+        throw new Error(`${who} 태어난 시간을 고르거나 [시간 모름]을 눌러 주세요.`);
+      }
+      const h12 = parseInt(hStr,10);
+      mi = parseInt(minStr,10);
       hh = ap==='am' ? (h12===12?0:h12) : (h12===12?12:h12+12);
     }
-    if(!y || !m || !d) throw new Error('생년월일을 모두 입력해 주세요.');
 
     let solar;
     if(cal==='lunar'){
@@ -8999,9 +9005,11 @@
       currentRecs = rec.els;
       document.getElementById('recBox').innerHTML = rec.msg;
 
-      const ty = parseInt(document.getElementById('tY').value,10) || 2027;
-      const tm = parseInt(document.getElementById('tM').value,10) || 5;
+      const ty = parseInt(document.getElementById('tY').value,10);
+      const tm = parseInt(document.getElementById('tM').value,10);
+      if(!ty || !tm) throw new Error('아기 출산 예정 연도와 월을 선택해 주세요.');
       renderCalendar(ty, tm, currentRecs);
+      document.getElementById('resultArea').style.display = 'block';
     }catch(e){
       err.textContent = e.message || '날짜를 다시 확인해 주세요.';
       err.style.display = 'block';
@@ -9026,7 +9034,6 @@
     renderCalendar(y, m, currentRecs);
   });
 
-  runAll();
 })();
 </script>
 </body>
