@@ -62,15 +62,28 @@
   .date i{font-style:normal; color:#B9B7B0; font-size:30px; padding:0 1px;}
   .date small{font-family:var(--sans); font-size:11px; color:var(--mut); margin-left:7px;}
 
-  .timerow{display:flex; align-items:flex-end; justify-content:space-between;}
-  .time{display:flex; align-items:baseline; gap:4px; font-family:var(--serif); font-size:40px; line-height:1.15;}
-  .time input{font-family:var(--serif); font-size:40px; line-height:1.15; border:0; background:transparent; color:var(--ink);
-              outline:none; padding:0; width:2.1ch; text-align:left;}
-  .time input::placeholder{color:#C8C5BD;}
-  .time i{font-style:normal; color:#B9B7B0; font-size:30px;}
-  .time input:disabled{color:#C8C5BD;}
+  .tlab{display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;}
+  .wheelwrap{position:relative;}
+  .wheelwrap:before,.wheelwrap:after{content:""; position:absolute; left:0; right:0; height:34px; z-index:3; pointer-events:none;}
+  .wheelwrap:before{top:0; background:linear-gradient(180deg, var(--bg) 30%, rgba(245,243,238,0));}
+  .wheelwrap:after{bottom:0; background:linear-gradient(0deg, var(--bg) 30%, rgba(245,243,238,0));}
+  .timewheel{position:relative; display:grid; grid-template-columns:1fr 1fr 1fr; height:120px;
+             border-top:1px solid var(--line); border-bottom:1px solid var(--line);}
+  .timewheel.dim{opacity:.3; pointer-events:none;}
+  .wcol{height:120px; overflow-y:auto; scroll-snap-type:y mandatory; -webkit-overflow-scrolling:touch;
+        scrollbar-width:none; padding:42px 0; text-align:center; overscroll-behavior:contain;}
+  .wcol::-webkit-scrollbar{display:none;}
+  .witem{height:36px; line-height:36px; scroll-snap-align:center; font-size:15px; color:#B5B3AC;
+         cursor:pointer; font-variant-numeric:tabular-nums; user-select:none;}
+  .witem.on{color:var(--ink); font-weight:700;}
+  #wHour .witem, #wMin .witem{font-family:var(--serif); font-size:19px;}
+  .wband{position:absolute; left:0; right:0; top:42px; height:36px; z-index:2; pointer-events:none;
+         border-top:1px solid rgba(21,22,26,.22); border-bottom:1px solid rgba(21,22,26,.22);}
+  .tsum{margin-top:9px; font-size:11.5px; color:var(--mut); line-height:1.5;}
+  .tsum.on{color:var(--accent); font-weight:600;}
   .unknown{border:1px solid var(--line); background:transparent; color:#55585E; font-size:11.5px; padding:8px 12px; border-radius:2px; cursor:pointer;}
   .unknown.on{background:var(--ink); color:#F5F3EE; border-color:var(--ink);}
+  .tlab .unknown{padding:5px 10px;}
 
   .fhint{margin-top:6px; font-size:11.5px; color:var(--mut);}
   .fhint.acc{color:var(--accent);}
@@ -167,7 +180,7 @@
 
   @media (max-width:360px){
     .page{padding-left:18px; padding-right:18px;}
-    .hbar{font-size:38px;} .date, .date input, .time input{font-size:34px;}
+    .hbar{font-size:38px;} .date, .date input{font-size:34px;}
   }
 </style>
 </head>
@@ -211,15 +224,16 @@
         </div>
 
         <div class="field">
-          <div class="flabel">태어난 시간</div>
-          <div class="timerow">
-            <div class="time">
-              <input id="inH" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="00" aria-label="시">
-              <i>:</i>
-              <input id="inMin" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="00" aria-label="분">
+          <div class="flabel tlab"><span>태어난 시간</span><button type="button" class="unknown" id="unknownBtn">시간 모름</button></div>
+          <div class="wheelwrap">
+            <div class="timewheel" id="timeWheel">
+              <div class="wcol" id="wAmPm" data-col="ampm" aria-label="오전 오후"></div>
+              <div class="wcol" id="wHour" data-col="hour" aria-label="시"></div>
+              <div class="wcol" id="wMin" data-col="min" aria-label="분"></div>
+              <div class="wband"></div>
             </div>
-            <button type="button" class="unknown" id="unknownBtn">시간 모름</button>
           </div>
+          <div class="tsum" id="timeSummary">위아래로 스크롤해서 시간을 골라 주세요</div>
           <div class="fhint acc" id="dstHint" hidden><i></i><span id="dstHintText"></span></div>
         </div>
 
@@ -8893,7 +8907,8 @@
   /* 1954-03-21 ~ 1961-08-10: standard time was UTC+8:30 (30 min behind today's KST) */
   var ERA830 = [Date.UTC(1954, 2, 21, 0, 0), Date.UTC(1961, 7, 10, 0, 0)];
 
-  var state = { cal: 'solar', sex: 'm', unknown: false };
+  var state = { cal: 'solar', sex: 'm', unknown: false, ampmIdx: 0, hourIdx: 0, minIdx: 0 };
+  var WH = 36; /* 휠 한 칸 높이(px) — CSS .witem height와 맞춤 */
 
   /* ---------------- small helpers ---------------- */
 
@@ -9007,9 +9022,14 @@
 
   /* ---------------- compute ---------------- */
 
+  function timePicked() { return state.hourIdx >= 1 && state.minIdx >= 1; }
+  function pickedHHMM() {
+    var hh = (state.hourIdx % 12) + (state.ampmIdx === 1 ? 12 : 0);
+    return { hh: hh, mi: state.minIdx - 1 };
+  }
+
   function computeForm() {
     var yS = $('#inY').value.trim(), mS = $('#inM').value.trim(), dS = $('#inD').value.trim();
-    var hS = $('#inH').value.trim(), minS = $('#inMin').value.trim();
 
     if (!/^\d{4}$/.test(yS)) return { error: '출생 연도를 4자리 숫자로 입력해 주세요.' };
     var y = +yS;
@@ -9022,10 +9042,8 @@
     var unknown = state.unknown;
     var hh = 12, mi = 0;
     if (!unknown) {
-      if (!/^\d{1,2}$/.test(hS) || !/^\d{1,2}$/.test(minS)) return { error: '태어난 시간을 입력하거나 [시간 모름]을 눌러 주세요.' };
-      hh = +hS; mi = +minS;
-      if (hh < 0 || hh > 23) return { error: '시는 0~23 사이로 입력해 주세요.' };
-      if (mi < 0 || mi > 59) return { error: '분은 0~59 사이로 입력해 주세요.' };
+      if (!timePicked()) return { error: '태어난 시간을 위아래로 스크롤해 고르거나 [시간 모름]을 눌러 주세요.' };
+      var hm = pickedHHMM(); hh = hm.hh; mi = hm.mi;
     }
 
     var leap = $('#leapInput').checked;
@@ -9252,7 +9270,8 @@
     if (state.cal !== 'solar') { hint.hidden = true; return; }
     var y = +$('#inY').value, m = +$('#inM').value, d = +$('#inD').value;
     if (!y || !m || !d) { hint.hidden = true; return; }
-    var hh = state.unknown ? 12 : (+$('#inH').value || 0), mi = state.unknown ? 0 : (+$('#inMin').value || 0);
+    var tmv = state.unknown ? { hh: 12, mi: 0 } : (timePicked() ? pickedHHMM() : { hh: 12, mi: 0 });
+    var hh = tmv.hh, mi = tmv.mi;
     var t = Date.UTC(y, m - 1, d, hh, mi);
     var chk = new Date(t);
     if (chk.getUTCMonth() !== m - 1 || chk.getUTCDate() !== d) { hint.hidden = true; return; }
@@ -9273,9 +9292,67 @@
     renderResult(r);
   }
 
+  function updateTimeSummary() {
+    var el = $('#timeSummary');
+    if (!el) return;
+    if (state.unknown) {
+      el.textContent = '시간 모름 · 정오(12:00) 기준으로 계산해요';
+      el.classList.remove('on');
+    } else if (timePicked()) {
+      el.textContent = '고른 시간 · ' + (state.ampmIdx === 1 ? '오후' : '오전') + ' ' + state.hourIdx + '시 ' + pad2(state.minIdx - 1) + '분';
+      el.classList.add('on');
+    } else {
+      el.textContent = '위아래로 스크롤해서 시간을 골라 주세요';
+      el.classList.remove('on');
+    }
+  }
+
+  function buildWheel() {
+    var items = {
+      ampm: ['오전', '오후'],
+      hour: ['선택'],
+      min: ['선택']
+    };
+    for (var h = 1; h <= 12; h++) items.hour.push(String(h));
+    for (var m = 0; m < 60; m++) items.min.push(pad2(m));
+
+    var cols = document.querySelectorAll('.wcol');
+    Array.prototype.forEach.call(cols, function (col) {
+      var key = col.getAttribute('data-col');
+      col.innerHTML = items[key].map(function (t) {
+        return '<div class="witem">' + t + '</div>';
+      }).join('');
+
+      function lineIndex() { return Math.max(0, Math.min(items[key].length - 1, Math.round(col.scrollTop / WH))); }
+
+      function paint() {
+        var idx = lineIndex();
+        if (key === 'ampm') state.ampmIdx = idx;
+        else if (key === 'hour') state.hourIdx = idx;
+        else state.minIdx = idx;
+        Array.prototype.forEach.call(col.children, function (it, i) {
+          it.classList.toggle('on', i === idx);
+        });
+        updateTimeSummary();
+        updateDstHint();
+      }
+
+      col.addEventListener('scroll', function () {
+        window.clearTimeout(col._t);
+        col._t = window.setTimeout(paint, 40);
+      }, { passive: true });
+      Array.prototype.forEach.call(col.children, function (it, i) {
+        it.addEventListener('click', function () {
+          col.scrollTo({ top: i * WH, behavior: 'smooth' });
+        });
+      });
+      paint();
+    });
+  }
+
   function init() {
     /* digits only */
-    ['inY', 'inM', 'inD', 'inH', 'inMin'].forEach(function (id) {
+    ['inY', 'inM', 'inD'].forEach(function (id) {
       var el = document.getElementById(id);
       el.addEventListener('input', function () {
         var v = el.value.replace(/[^0-9]/g, '');
@@ -9291,12 +9368,13 @@
       b.addEventListener('click', function () { setSex(b.getAttribute('data-sex')); });
     });
 
+    buildWheel();
+
     $('#unknownBtn').addEventListener('click', function () {
       state.unknown = !state.unknown;
       this.classList.toggle('on', state.unknown);
-      $('#inH').disabled = state.unknown;
-      $('#inMin').disabled = state.unknown;
-      if (state.unknown) { $('#inH').value = ''; $('#inMin').value = ''; }
+      $('#timeWheel').classList.toggle('dim', state.unknown);
+      updateTimeSummary();
       updateDstHint();
     });
 
@@ -9315,6 +9393,7 @@
     });
 
     setCal('solar'); setSex('m');
+    updateTimeSummary();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
