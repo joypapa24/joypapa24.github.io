@@ -125,9 +125,9 @@
       <label class="chk" id="mLeapWrap" style="display:none;"><input type="checkbox" id="mLeap"> 윤달</label>
     </div>
     <div class="grid3">
-      <input type="number" id="mY" value="" min="1940" max="2030" placeholder="년 (예: 1992)">
-      <input type="number" id="mM" value="" min="1" max="12" placeholder="월">
-      <input type="number" id="mD" value="" min="1" max="31" placeholder="일">
+      <select id="mY"></select>
+      <select id="mM"></select>
+      <select id="mD"></select>
     </div>
     <div class="time-head">
       <span class="lbl">태어난 시간</span>
@@ -154,9 +154,9 @@
       <label class="chk" id="dLeapWrap" style="display:none;"><input type="checkbox" id="dLeap"> 윤달</label>
     </div>
     <div class="grid3">
-      <input type="number" id="dY" value="" min="1940" max="2030" placeholder="년 (예: 1990)">
-      <input type="number" id="dM" value="" min="1" max="12" placeholder="월">
-      <input type="number" id="dD" value="" min="1" max="31" placeholder="일">
+      <select id="dY"></select>
+      <select id="dM"></select>
+      <select id="dD"></select>
     </div>
     <div class="time-head">
       <span class="lbl">태어난 시간</span>
@@ -175,7 +175,7 @@
       <span class="card-title">아기 출산 예정 달</span>
     </div>
     <div class="grid2">
-      <input type="number" id="tY" value="" min="2025" max="2035" placeholder="연도 (예: 2027)">
+      <select id="tY"></select>
       <select id="tM"></select>
     </div>
   </div>
@@ -8808,6 +8808,21 @@
     const s = `${y}-${pad(m)}-${pad(d)}`;
     return s>='1954-03-21' && s<'1961-08-10';
   }
+
+  function fillDateSelects(yId, mId, dId, yStart, yEnd){
+    const ySel=document.getElementById(yId), mSel=document.getElementById(mId), dSel=document.getElementById(dId);
+    const y0=document.createElement('option');y0.value='';y0.textContent='년';ySel.appendChild(y0);
+    for(let y=yEnd;y>=yStart;y--){const o=document.createElement('option');o.value=y;o.textContent=y+'년';ySel.appendChild(o);}
+    const m0=document.createElement('option');m0.value='';m0.textContent='월';mSel.appendChild(m0);
+    for(let m=1;m<=12;m++){const o=document.createElement('option');o.value=m;o.textContent=m+'월';mSel.appendChild(o);}
+    const d0=document.createElement('option');d0.value='';d0.textContent='일';dSel.appendChild(d0);
+    for(let d=1;d<=31;d++){const o=document.createElement('option');o.value=d;o.textContent=d+'일';dSel.appendChild(o);}
+  }
+  fillDateSelects('mY','mM','mD',1950,2026);
+  fillDateSelects('dY','dM','dD',1950,2026);
+  const tY=document.getElementById('tY');
+  const ty0=document.createElement('option');ty0.value='';ty0.textContent='연도 선택';tY.appendChild(ty0);
+  for(let y=2025;y<=2035;y++){const o=document.createElement('option');o.value=y;o.textContent=y+'년';tY.appendChild(o);}
 
   function fillTimeSelects(hSel, minSel){
     const h0=document.createElement('option');h0.value='';h0.textContent='시';hSel.appendChild(h0);
